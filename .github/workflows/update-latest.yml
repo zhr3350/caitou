@@ -1,0 +1,45 @@
+name: Update latest lottery results
+
+# 定时抓取官方开奖，生成同源 latest.json，供 GitHub Pages 页面直接读取。
+# 说明：本仓库当前尚未推送、也未启用 Pages；此配置仅提前放在项目里，
+# 等用户明确通知后再推送启用。首次推送后可在 Actions 页手动运行一次。
+
+on:
+  schedule:
+    # 每天 14:40 UTC ≈ 北京时间 22:40，双色球（二/四/日）与大乐透（一/三/六）开奖后。
+    - cron: '40 14 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-latest
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Fetch official results
+        run: node scripts/fetch-latest.mjs
+
+      - name: Commit latest.json if changed
+        run: |
+          if git diff --quiet -- latest.json; then
+            echo "latest.json 没有变化，跳过提交。"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add latest.json
+          git commit -m "chore: update latest lottery results"
+          git push
